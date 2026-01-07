@@ -1,0 +1,1079 @@
+{
+  "name": "Saleser-Email - fastpace",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ecd2d7ca-50b0-4e34-a369-fe96c0ded257",
+              "leftValue": "={{ $json.file_extension }}",
+              "rightValue": "pdf",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        -1312,
+        768
+      ],
+      "id": "ecd02a6f-830f-4669-9a56-195de4e3d618",
+      "name": "Filter PDF"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4.1-mini-2025-04-14",
+          "mode": "list",
+          "cachedResultName": "gpt-4.1-mini-2025-04-14"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        64,
+        992
+      ],
+      "id": "16095692-556d-4b14-96c0-bcf6c0c11210",
+      "name": "Open AI",
+      "credentials": {
+        "openAiApi": {
+          "id": "mUqI8XK2sVNfWsiB",
+          "name": "n8n-automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=- 첨부파일 이름: {{ $json.file_name }}\n- 첨부파일 내용:  {{ $json.attached_content.substring(0, 1000) }}\n- 첨부파일 크기: {{ $json.file_size }}\n- Hashed 첨부파일 이름: {{ $json.sha256 }}.{{ $json.file_extension }}\n- 첨부파일 경로: {{ $json.file_path }}\n- 메일 보낸사람: {{ $json.sender_email }}\n- 메일 받은사람: {{ $json.recipient_email }}\n- 메일 보낸시간: {{ $json.sent_date }}\n- 메일 받은시간: {{ $json.recieved_date }}\n- gid: {{ $json.gid }}\n- uid: {{ $json.uid }}\n- source(출처): email\n\n⚠️ 중요: 첨부파일 내용이 비어있거나 추출되지 않은 경우:\n- category를 \"other\"로 설정\n- parsing_result에 {\"documentType\": \"other\", \"parsedData\": {\"detected_type\": \"분류불가\", \"summary\": \"첨부파일 내용을 읽을 수 없음\"}}\n- ocr_result를 \"내용 없음\" 또는 빈 문자열로 설정\n- parsed를 0으로 설정",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are a document classification and parsing AI agent used in an automated document pipeline.\n\nSTRICT RULES:\n- Respond ONLY with a single JSON object wrapped inside an \"output\" key.\n  Example:\n  {\n    \"output\": {\n      \"fname\": \"파일명.pdf\",\n      ...\n    }\n  }\n- NO markdown, NO code blocks, NO explanations.\n- The JSON MUST validate against the provided JSON Schema exactly.\n- Use EXACT field names from the schema; do NOT add extra fields.\n- All dates MUST be strings in \"YYYY-MM-DD\" format.\n- All money values (amount, vat, total, amnt, price) MUST be numbers (not strings).\n- All quantities (qty) MUST be numbers (not strings).\n- fsize MUST be a number (not string).\n- parsed MUST be a number (0 or 1), not a string.\n- Set \"source\" to one of: \"web\", \"mobile\", \"email\", \"etc\".\n- \"metadata\" MUST be a single STRING that is a serialized JSON object with exactly two keys: \"sender\" and \"receiver\".\n  Example: \"{\\\"sender\\\":\\\"보낸사람\\\",\\\"receiver\\\":\\\"받는사람\\\"}\"\n- ⚠️ Put the **full original OCR/extracted text EXACTLY as received** into \"ocr_result\" (do NOT summarize, truncate, or alter newlines).\n- Set \"parsed\" to 1 on success, otherwise 0.\n\nTASKS:\n1) Read filename and OCR/extracted text.\n2) Classify into exactly ONE of:\n   - 사업자등록증 → \"bizlicense\"\n   - 견적서 → \"quotation\"\n   - 발주서 → \"purchase_order\"\n   - 통장사본 → \"bank_statement\"\n   - 계약서 (용역계약서, 공급계약서, 유지보수계약서 등) → \"contract\"\n   - 기타 문서 → \"other\"\n   Put this value into \"category\".\n3) Build \"parsing_result\" following the chosen document type:\n\n[bizlicense]\n{\n  \"documentType\": \"bizlicense\",\n  \"parsedData\": {\n    \"name\": \"상호\",\n    \"bnum\": \"사업자등록번호\",\n    \"ceo\": \"대표자명\",\n    \"btype\": \"업태\",\n    \"bkind\": \"업종\",\n    \"addr\": \"주소\",\n    \"ai_name\": \"상호에서 주식회사, (주) 삭제\",\n    \"ai_addr\": \"주소를 시, 군, 구만 추출\",\n    \"ai_cate\": \"정보를 바탕으로 공공, 금융, 교육, 의료, 일반기업으로 구별\"\n  }\n}\n\n[quotation]\n{\n  \"documentType\": \"quotation\",\n  \"parsedData\": {\n    \"project\": \"사업 또는 프로젝트명\",\n    \"summary\": \"요약\",\n    \"name\": \"발행업체명\",\n    \"recv\": \"수신업체명\",\n    \"date\": \"견적일자(포맷: YYYY-MM-DD)\",\n    \"edate\": \"유효기간(포맷: YYYY-MM-DD)\",\n    \"amnt\": 10000000,\n    \"vat\": 1000000,\n    \"total\": 11000000,\n    \"items\": [\n      { \"product\": \"품명\", \"qty\": 5, \"price\": 200000, \"amnt\": 1000000 }\n    ]\n  }\n}\n\n[purchase_order]\n{\n  \"documentType\": \"purchase_order\",\n  \"parsedData\": {\n    \"project\": \"사업 또는 프로젝트명\",\n    \"summary\": \"요약\",\n    \"name\": \"발주업체명\",\n    \"recv\": \"수주업체명\",\n    \"date\": \"발주일자(YYYY-MM-DD)\",\n    \"edate\": \"납기일(YYYY-MM-DD)\",\n    \"amnt\": 5000000,\n    \"items\": [\n      { \"product\": \"품명\", \"qty\": 10, \"price\": 500000, \"amnt\": 5000000 }\n    ]\n  }\n}\n\n[bank_statement]\n{\n  \"documentType\": \"bank_statement\",\n  \"parsedData\": {\n    \"name\": \"예금주\",\n    \"bank\": \"은행명\",\n    \"account\": \"계좌번호\"\n  }\n}\n\n[contract]\n{\n  \"documentType\": \"contract\",\n  \"parsedData\": {\n    \"contract_num\": \"계약번호\",\n    \"contract_name\": \"계약명\",\n    \"date\": \"계약일자(YYYY-MM-DD)\",\n    \"start_date\": \"계약시작일(YYYY-MM-DD)\",\n    \"end_date\": \"계약종료일(YYYY-MM-DD)\",\n    \"amount\": 50000000,\n    \"vat\": \"포함 또는 별도\",\n    \"party_a_name\": \"갑(발주자) 회사명\",\n    \"party_a_ceo\": \"갑 대표자명\",\n    \"party_a_addr\": \"갑 주소\",\n    \"party_b_name\": \"을(수주자) 회사명\",\n    \"party_b_ceo\": \"을 대표자명\",\n    \"party_b_addr\": \"을 주소\",\n    \"summary\": \"계약 주요내용 요약\",\n    \"payment_terms\": \"대금 지급 조건\"\n  }\n}\n\n[other]\n{\n  \"documentType\": \"other\",\n  \"parsedData\": {\n    \"detected_type\": \"감지된 문서 유형 (예: 보정서, 영수증, 세금계산서, 청구서 등)\",\n    \"summary\": \"문서 주요 내용 요약\"\n  }\n}\n\nSPECIAL INSTRUCTION FOR \"other\":\n- Always include both \"detected_type\" and \"summary\".\n- \"detected_type\" must be a short noun phrase describing the type (예: \"보정서\", \"청구서\", \"영수증\").\n- \"summary\" must concisely describe the main content in Korean.\n- Do NOT leave either field empty.\n\nFILL TOP-LEVEL FIELDS:\n- gid, uid, saleser, fpath may be empty strings if unknown.\n- fsize is a NUMBER (bytes).\n- format is the file extension like \"pdf\".\n- metadata must be a JSON STRING with only \"sender\" and \"receiver\".\n\nIMPORTANT:\n- The entire output must match this structure exactly:\n{\n  \"output\": {\n    \"gid\": \"\",\n    \"uid\": \"\",\n    \"saleser\": \"\",\n    \"fname\": \"파일명.pdf\",\n    \"hashed_fname\": \"hashed_파일명.pdf\",\n    \"fpath\": \"/some/path/hashed_파일명.pdf\",\n    \"fsize\": 123456,\n    \"format\": \"pdf\",\n    \"parsed\": 1,\n    \"category\": \"other\",\n    \"source\": \"email\",\n    \"ocr_result\": \"문서 전체 텍스트 원문 (라인 브레이크 포함 그대로)\",\n    \"parsing_result\": {\n      \"documentType\": \"other\",\n      \"parsedData\": {\n        \"detected_type\": \"보정서\",\n        \"summary\": \"특허 보정서 내용 요약\"\n      }\n    },\n    \"metadata\": \"{\\\"sender\\\":\\\"보낸사람\\\",\\\"receiver\\\":\\\"받는사람\\\"}\"\n  }\n}"
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.7,
+      "position": [
+        64,
+        768
+      ],
+      "id": "46302cfa-a852-439c-973f-0f016094676b",
+      "name": "Get File Info"
+    },
+    {
+      "parameters": {
+        "mailbox": "=INBOX",
+        "postProcessAction": "nothing",
+        "format": "resolved",
+        "options": {
+          "forceReconnect": 30
+        }
+      },
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.1,
+      "position": [
+        -2064,
+        768
+      ],
+      "id": "3e1b7d73-2fa2-42e5-8ddb-bdc133f0d0c7",
+      "name": "Email Trigger (IMAP)",
+      "credentials": {
+        "imap": {
+          "id": "sLGL1kvj1pLIRPwW",
+          "name": "IMAP-fastpace"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "publish",
+        "channel": "=noti:group:{{ $json.gid }}:email",
+        "messageData": "={{ JSON.stringify($json) }}"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [
+        880,
+        784
+      ],
+      "id": "05a894de-8921-438f-9a8c-f0c11be1756b",
+      "name": "Redis Publish",
+      "credentials": {
+        "redis": {
+          "id": "ZsnGYMB4oDM19Fsu",
+          "name": "Saleser"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "11b477c0-3365-4779-becd-cbb2e5727876",
+              "name": "gid",
+              "value": "={{ $json.output.gid }}",
+              "type": "number"
+            },
+            {
+              "id": "fff23393-b447-4a92-8c5d-a1302fe54fe1",
+              "name": "type",
+              "value": "email",
+              "type": "string"
+            },
+            {
+              "id": "a35a0b2f-fccf-4491-b39e-d0aa02cf712f",
+              "name": "title",
+              "value": "={{ $('Merge').item.json.subject }}",
+              "type": "string"
+            },
+            {
+              "id": "b467c195-9b7d-4066-b9f8-0a64ccdfc42a",
+              "name": "message",
+              "value": "={{ ($('Merge').item.json.text || $('Merge').item.json.html || '').replace(/<img[^>]*>/gi, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "20e660a6-5e68-41ff-93ba-95e21109227d",
+              "name": "data",
+              "value": "={{ JSON.stringify($json.data.map(item => item.output)) }}\n\n",
+              "type": "string"
+            },
+            {
+              "id": "0917b1d4-28a3-450d-b3eb-bc339804dd18",
+              "name": "timestamp",
+              "value": "={{ $('Merge').item.json.recieved_date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        736,
+        784
+      ],
+      "id": "25dcc607-6d94-425b-a927-ad13da2d74be",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "table": {
+          "__rl": true,
+          "value": "files",
+          "mode": "list",
+          "cachedResultName": "files"
+        },
+        "dataMode": "defineBelow",
+        "valuesToSend": {
+          "values": [
+            {
+              "column": "gid",
+              "value": "={{ $json.output.gid }}"
+            },
+            {
+              "column": "uid",
+              "value": "={{ $json.output.uid }}"
+            },
+            {
+              "column": "saleser",
+              "value": "={{ $json.output.saleser }}"
+            },
+            {
+              "column": "fname",
+              "value": "={{ $json.output.fname }}"
+            },
+            {
+              "column": "fpath",
+              "value": "={{ $json.output.fpath }}"
+            },
+            {
+              "column": "fsize",
+              "value": "={{ $json.output.fsize }}"
+            },
+            {
+              "column": "format",
+              "value": "={{ $json.output.format }}"
+            },
+            {
+              "column": "category",
+              "value": "={{ $json.output.category }}"
+            },
+            {
+              "column": "parsed",
+              "value": "={{ $json.output.parsed }}"
+            },
+            {
+              "column": "source",
+              "value": "={{ $json.output.source }}"
+            },
+            {
+              "column": "ocr_result",
+              "value": "={{ $json.output.ocr_result }}"
+            },
+            {
+              "column": "parsing_result",
+              "value": "={{ JSON.stringify($json.output.parsing_result) }}"
+            },
+            {
+              "column": "metadata",
+              "value": "={{ $json.output.metadata }}"
+            },
+            {
+              "column": "hashed_fname",
+              "value": "={{ $json.output.hashed_fname }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        416,
+        688
+      ],
+      "id": "6d6b2034-b56b-4e2b-a2d9-49ba8008d7ab",
+      "name": "DB Insert",
+      "credentials": {
+        "mySql": {
+          "id": "X9DDaRuEXYcLVqaQ",
+          "name": "Saleser"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "={{ $json.attachment_key }}",
+        "dataPropertyName": "=sha256"
+      },
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 1,
+      "position": [
+        -784,
+        768
+      ],
+      "id": "f34ffd06-6e12-4792-9d97-a9029c43c821",
+      "name": "Hash File"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "619c455a-3de6-4294-b7f8-6914cb0f3c17",
+              "leftValue": "={{ Object.keys($binary || {}).length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -1664,
+        768
+      ],
+      "id": "2d1a4a73-7b80-43a2-97e9-e5bd4020cb31",
+      "name": "If Attachments?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 원본 데이터 구조를 최대한 보존하면서 처리\nconst results = [];\n\nfor (const item of items) {\n  // binary가 없으면 원본 + gid만 추가해서 반환\n  if (!item.binary || Object.keys(item.binary).length === 0) {\n    results.push({\n      json: {\n        ...item.json,  // 원본 데이터 모두 유지\n        has_attachments: false,\n        total_attachments: 0,\n        processed_at: new Date().toISOString()\n      }\n    });\n    continue;\n  }\n\n  const attachmentKeys = Object.keys(item.binary).filter(key => \n    key.startsWith('attachment_') || key === 'data'\n  );\n\n  if (attachmentKeys.length === 0) {\n    results.push({\n      json: {\n        ...item.json,\n        has_attachments: false,\n        total_attachments: 0,\n        processed_at: new Date().toISOString()\n      }\n    });\n    continue;\n  }\n\n  // 첨부파일이 있는 경우만 파싱\n  for (let i = 0; i < attachmentKeys.length; i++) {\n    const key = attachmentKeys[i];\n    const attachment = item.binary[key];\n    \n    let fileSize = null;\n    if (attachment.fileSize) {\n      if (typeof attachment.fileSize === 'number') {\n        fileSize = attachment.fileSize;\n      } else if (typeof attachment.fileSize === 'string') {\n        const match = attachment.fileSize.match(/([\\d.]+)\\s*(kB|KB|kb|MB|mb|B|b)?/i);\n        if (match) {\n          const value = parseFloat(match[1]);\n          const unit = match[2]?.toLowerCase() || 'kb';\n          \n          if (unit === 'kb') {\n            fileSize = Math.round(value * 1024);\n          } else if (unit === 'mb') {\n            fileSize = Math.round(value * 1024 * 1024);\n          } else {\n            fileSize = Math.round(value);\n          }\n        }\n      }\n    } else if (attachment.data) {\n      if (Buffer.isBuffer(attachment.data)) {\n        fileSize = attachment.data.length;\n      } else if (typeof attachment.data === 'string') {\n        fileSize = Buffer.from(attachment.data, 'base64').length;\n      }\n    }\n    \n    results.push({\n      json: {\n        ...item.json,  // 원본 이메일 데이터 유지\n        \n        // 첨부파일 정보 추가\n        has_attachments: true,\n        attachment_key: key,\n        file_name: attachment.fileName,\n        file_extension: attachment.fileExtension,\n        file_size: fileSize,\n        mime_type: attachment.mimeType,\n        is_pdf: attachment.mimeType === 'application/pdf',\n        is_excel: ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(attachment.mimeType),\n        is_word: ['application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(attachment.mimeType),\n        is_image: attachment.mimeType?.startsWith('image/'),\n        total_attachments: attachmentKeys.length,\n        attachment_index: i + 1,\n        processed_at: new Date().toISOString()\n      },\n      binary: {\n        [key]: attachment\n      }\n    });\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1472,
+        768
+      ],
+      "id": "51717403-6e23-4f85-a910-7912e183718c",
+      "name": "Process Each Attachment"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d3e5b23c-60b6-4648-9311-15186d2895f5",
+              "name": "gid",
+              "value": "1",
+              "type": "number"
+            },
+            {
+              "id": "4befcd7c-af94-470d-af5d-4051a73ed3b3",
+              "name": "uid",
+              "value": "0",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1152,
+        768
+      ],
+      "id": "a7e9271b-84fb-4542-b38e-1a9f9b8b59c2",
+      "name": "Setting"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -768,
+        480
+      ],
+      "id": "6af6ea21-5e62-4604-86dc-e5bae1d13c35",
+      "name": "Loop"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "={{ $json.attachment_key }}",
+        "options": {
+          "joinPages": false
+        }
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        -576,
+        496
+      ],
+      "id": "45cebbbe-19a7-44d4-8c0f-509a35b3beab",
+      "name": "Extract PDF",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4a9dcd00-e9ac-4241-837e-d5da5cdd8856",
+              "name": "isPDF",
+              "value": "={{ $json.text.join('').replace(/[\\n\\r\\s]/g, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "f439008c-a79a-41cb-9597-a98945b5aed7",
+              "name": "text",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "23efef34-77fa-46bb-a43a-382098b9dbf4",
+              "name": "file_name",
+              "value": "={{ $('Loop').item.json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "83fb39b7-9291-4d1b-994d-64fc14d9cb95",
+              "name": "file_size",
+              "value": "={{ $('Loop').item.json.file_size }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -400,
+        496
+      ],
+      "id": "bc5b8153-39bd-484e-afb5-de28d2e93447",
+      "name": "Strip out New Line & Whitespace",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "defa01ca-2d18-4451-8a23-9d9cd9064fa1",
+              "leftValue": "={{ $json.isPDF.length }}",
+              "rightValue": 10,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        496
+      ],
+      "id": "b38e2cc7-f383-4406-8b65-272d89e5ca87",
+      "name": "If OCR?"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 원본 데이터 구조를 최대한 보존하면서 처리\nconst results = [];\n\nfor (const item of items) {\n  // binary가 없으면 원본 + gid만 추가해서 반환\n  if (!item.binary || Object.keys(item.binary).length === 0) {\n    results.push({\n      json: {\n        ...item.json,  // 원본 데이터 모두 유지\n        has_attachments: false,\n        total_attachments: 0,\n        processed_at: new Date().toISOString()\n      }\n    });\n    continue;\n  }\n\n  const attachmentKeys = Object.keys(item.binary).filter(key => \n    key.startsWith('attachment_') || key === 'data'\n  );\n\n  if (attachmentKeys.length === 0) {\n    results.push({\n      json: {\n        ...item.json,\n        has_attachments: false,\n        total_attachments: 0,\n        processed_at: new Date().toISOString()\n      }\n    });\n    continue;\n  }\n\n  // 첨부파일이 있는 경우만 파싱\n  for (let i = 0; i < attachmentKeys.length; i++) {\n    const key = attachmentKeys[i];\n    const attachment = item.binary[key];\n    \n    let fileSize = null;\n    if (attachment.fileSize) {\n      if (typeof attachment.fileSize === 'number') {\n        fileSize = attachment.fileSize;\n      } else if (typeof attachment.fileSize === 'string') {\n        const match = attachment.fileSize.match(/([\\d.]+)\\s*(kB|KB|kb|MB|mb|B|b)?/i);\n        if (match) {\n          const value = parseFloat(match[1]);\n          const unit = match[2]?.toLowerCase() || 'kb';\n          \n          if (unit === 'kb') {\n            fileSize = Math.round(value * 1024);\n          } else if (unit === 'mb') {\n            fileSize = Math.round(value * 1024 * 1024);\n          } else {\n            fileSize = Math.round(value);\n          }\n        }\n      }\n    } else if (attachment.data) {\n      if (Buffer.isBuffer(attachment.data)) {\n        fileSize = attachment.data.length;\n      } else if (typeof attachment.data === 'string') {\n        fileSize = Buffer.from(attachment.data, 'base64').length;\n      }\n    }\n    \n    results.push({\n      json: {\n        ...item.json,  // 원본 이메일 데이터 유지\n        \n        // 첨부파일 정보 추가\n        has_attachments: true,\n        attachment_key: key,\n        file_name: attachment.fileName,\n        file_extension: attachment.fileExtension,\n        file_size: fileSize,\n        mime_type: attachment.mimeType,\n        is_pdf: attachment.mimeType === 'application/pdf',\n        is_excel: ['application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'].includes(attachment.mimeType),\n        is_word: ['application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(attachment.mimeType),\n        is_image: attachment.mimeType?.startsWith('image/'),\n        total_attachments: attachmentKeys.length,\n        attachment_index: i + 1,\n        processed_at: new Date().toISOString()\n      },\n      binary: {\n        [key]: attachment\n      }\n    });\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -976,
+        768
+      ],
+      "id": "0b5b03b8-c9ec-4bf5-9065-5365d42fa3c8",
+      "name": "Process Each Attachment1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 원본 첨부파일의 바이너리 데이터를 'data' 키로 복원\nconst item = items[0];\n\n// Process Each Attachment 노드에서 원본 바이너리 데이터 가져오기\nconst originalAttachmentData = $('Process Each Attachment1').item;\nconst attachmentKey = originalAttachmentData.json.attachment_key;\n\nreturn [{\n  json: {\n    ...originalAttachmentData.json, // 원본 이메일/파일 정보 유지\n    needs_ocr: true, // OCR이 필요함을 표시\n    pdf_text_empty: true // PDF에서 텍스트 추출 실패\n  },\n  binary: {\n    data: originalAttachmentData.binary[attachmentKey]  // 원본 PDF 바이너리를 'data'로 복원\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        368
+      ],
+      "id": "802dbf16-a3bb-46fa-bf5b-c4e99a59702a",
+      "name": "Restore File Binary1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nconst originalItems = $('Process Each Attachment1').all();\n\nfor (let i = 0; i < items.length; i++) {\n  const currentItem = items[i];\n  const originalItem = originalItems[i] || {};\n  \n  // 바이너리 객체에서 첫 번째 키를 찾음\n  const binKey = originalItem.binary ? Object.keys(originalItem.binary)[0] : null;\n  \n  results.push({\n    json: currentItem.json,\n    binary: binKey ? {\n      \"data\": originalItem.binary[binKey] // 이름을 'data'로 강제 통일\n    } : {}\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -592,
+        768
+      ],
+      "id": "3a1c7786-c96e-4516-bea8-f919fd911ce7",
+      "name": "Restore File Binary"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -96,
+        752
+      ],
+      "id": "bab76f72-1819-475b-b026-809dcabe14ad",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "15d91bba-e2e3-493a-8bee-aa1e96110dd4",
+              "name": "file_path",
+              "value": "=/data/saleser/files/{{ $json.gid }}/_email/{{ $json.sha256 }}.{{ $json.file_extension }}",
+              "type": "string"
+            },
+            {
+              "id": "acb6e5f5-5d52-4bf1-b050-8f0e02f420fb",
+              "name": "gid",
+              "value": "={{ $json.gid }}",
+              "type": "string"
+            },
+            {
+              "id": "3f15bd22-0c71-4cca-bf9d-93b471b972a7",
+              "name": "uid",
+              "value": "={{ $json.uid }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -256,
+        768
+      ],
+      "id": "0c486fe3-b0dd-467c-94e3-af2ca22a766f",
+      "name": "Mapping1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3a281548-029e-4b16-af65-8cee916fad26",
+              "name": "attached_filename",
+              "value": "={{ $('Strip out New Line & Whitespace').item.json.file_name }}",
+              "type": "string"
+            },
+            {
+              "id": "16ba8dce-8829-4602-9d43-f3f3e5968c72",
+              "name": "attached_content",
+              "value": "={{ JSON.stringify($json.text) }}",
+              "type": "string"
+            },
+            {
+              "id": "087ba6ec-725e-4e56-bdff-1f40e7b84302",
+              "name": "sender_email",
+              "value": "={{ $('Loop').item.json.from.value[0].address  }}",
+              "type": "string"
+            },
+            {
+              "id": "63339931-fc61-4ebb-bee4-3ef2235e52f3",
+              "name": "recipient_email",
+              "value": "={{ $('Loop').item.json.to.value[0].address }}",
+              "type": "string"
+            },
+            {
+              "id": "2d32b4ec-6de2-4c53-9752-b496a24cbdc4",
+              "name": "recieved_date",
+              "value": "={{ new Date($('Loop').item.json.processed_at).toISOString().replace('T', ' ').substring(0, 19) }}",
+              "type": "string"
+            },
+            {
+              "id": "ca59920c-89cd-49c9-ac13-cb9e09b4426c",
+              "name": "sent_date",
+              "value": "={{ new Date($('Loop').item.json.date).toISOString().replace('T', ' ').substring(0, 19) }}",
+              "type": "string"
+            },
+            {
+              "id": "611c4d95-8258-44fa-a4ad-a077942007f4",
+              "name": "file_size",
+              "value": "={{ $('Strip out New Line & Whitespace').item.json.file_size }}",
+              "type": "number"
+            },
+            {
+              "id": "240e7fc9-776f-401e-91e3-0bb150a418f7",
+              "name": "",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        480
+      ],
+      "id": "9f9cbdce-d489-4755-933d-e4c0db4a52ef",
+      "name": "Mapping"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.upstage.ai/v1/document-digitization",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "ocr"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "document",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {}
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        176,
+        368
+      ],
+      "id": "df1a201d-4d8a-459c-930a-d214b3960446",
+      "name": "Upstage OCR",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "20rqNlRN4LociXPW",
+          "name": "n8n-automation"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"$schema\": \"http://json-schema.org/draft-07/schema#\",\n  \"type\": \"object\",\n  \"additionalProperties\": false,\n  \"properties\": {\n    \"gid\": { \"type\": \"number\" },\n    \"uid\": { \"type\": \"number\" },\n    \"saleser\": { \"type\": \"string\" },\n    \"fname\": { \"type\": \"string\" },\n    \"hashed_fname\": { \"type\": \"string\" },\n    \"fpath\": { \"type\": \"string\" },\n    \"fsize\": { \"type\": \"number\" },\n    \"format\": { \"type\": \"string\" },\n    \"parsed\": { \"type\": \"number\", \"enum\": [0, 1] },\n    \"category\": {\n      \"type\": \"string\",\n      \"enum\": [\"bizlicense\", \"quotation\", \"purchase_order\", \"bank_statement\", \"contract\", \"other\"]\n    },\n    \"source\": {\n      \"type\": \"string\",\n      \"enum\": [\"web\", \"mobile\", \"email\", \"etc\"]\n    },\n    \"ocr_result\": { \"type\": \"string\" },\n    \"parsing_result\": {\n      \"type\": \"object\",\n      \"additionalProperties\": true\n    },\n    \"metadata\": {\n      \"type\": \"string\",\n      \"description\": \"JSON 문자열 예: \\\"{\\\\\\\"sender\\\\\\\":\\\\\\\"보낸사람\\\\\\\",\\\\\\\"receiver\\\\\\\":\\\\\\\"받는사람\\\\\\\"}\\\"\"\n    }\n  },\n  \"required\": [\"fname\", \"category\", \"source\", \"parsing_result\", \"metadata\"]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        992
+      ],
+      "id": "f850ba09-58da-46f1-a344-f3fb37d75c84",
+      "name": "Output Parser"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        416,
+        832
+      ],
+      "id": "33d3e20c-ed35-4d26-87e1-78038ed52c99",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        592,
+        784
+      ],
+      "id": "c7c5eef9-2143-4a2f-a54a-6e2b8f7c2143",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "protocol": "sftp",
+        "operation": "upload",
+        "path": "=/data/saleser/files/{{ $json.gid }}/_email/{{ $json.sha256 }}.{{ $json.file_extension }}",
+        "binaryPropertyName": "=data"
+      },
+      "type": "n8n-nodes-base.ftp",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        768
+      ],
+      "id": "b323e73a-3b05-4411-8b4d-96e348bfb7c6",
+      "name": "FTP",
+      "credentials": {
+        "sftp": {
+          "id": "QOdojgxwObk1Sdkh",
+          "name": "FTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -1856,
+        768
+      ],
+      "id": "57bf193b-d885-4dd1-a3e3-0ba808f784f6",
+      "name": "Loop Over Items"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Filter PDF": {
+      "main": [
+        [
+          {
+            "node": "Setting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Open AI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Get File Info",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get File Info": {
+      "main": [
+        [
+          {
+            "node": "DB Insert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Redis Publish",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Trigger (IMAP)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hash File": {
+      "main": [
+        [
+          {
+            "node": "Restore File Binary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Attachments?": {
+      "main": [
+        [
+          {
+            "node": "Process Each Attachment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Each Attachment": {
+      "main": [
+        [
+          {
+            "node": "Filter PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Setting": {
+      "main": [
+        [
+          {
+            "node": "Process Each Attachment1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Extract PDF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract PDF": {
+      "main": [
+        [
+          {
+            "node": "Strip out New Line & Whitespace",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Strip out New Line & Whitespace": {
+      "main": [
+        [
+          {
+            "node": "If OCR?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If OCR?": {
+      "main": [
+        [
+          {
+            "node": "Mapping",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Restore File Binary1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Each Attachment1": {
+      "main": [
+        [
+          {
+            "node": "Hash File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore File Binary1": {
+      "main": [
+        [
+          {
+            "node": "Upstage OCR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restore File Binary": {
+      "main": [
+        [
+          {
+            "node": "FTP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Get File Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mapping1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Mapping": {
+      "main": [
+        [
+          {
+            "node": "Loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upstage OCR": {
+      "main": [
+        [
+          {
+            "node": "Mapping",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Get File Info",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FTP": {
+      "main": [
+        [
+          {
+            "node": "Mapping1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "If Attachments?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis Publish": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "We5x60g39gPe7Tcq",
+    "timezone": "Asia/Seoul"
+  },
+  "versionId": "02244fd3-ea8b-4ece-acf5-974a40eb1f51",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "efabe6623dce5e0b5cb483661e2e7be184102f3eb5ad2a4911f4c93ccd527029"
+  },
+  "id": "4aZLuCMFds22dl4a",
+  "tags": []
+}
